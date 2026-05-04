@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bolsa Família MG v2 — Partido x Cidade</title>
+    <meta
+      name="description"
+      content="Dashboard v2 para cruzar partido do prefeito, município e cobertura do Bolsa Família em Minas Gerais."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="v2.css" />
+    <script src="data.js"></script>
+    <script src="cruzamento_data.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script defer src="v2.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">
+          <i data-lucide="git-compare-arrows"></i>
+        </span>
+        <div>
+          <p class="eyebrow">MDS + IBGE + Eleições 2024</p>
+          <h1>Bolsa Família MG v2</h1>
+          <p id="metadataLine" class="metadata-line"></p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a class="ghost-link" href="index.html">v1</a>
+        <button id="resetButton" class="icon-button" type="button" title="Limpar filtros">
+          <i data-lucide="rotate-ccw"></i>
+          <span>Limpar</span>
+        </button>
+        <button id="downloadButton" class="primary-button" type="button">
+          <i data-lucide="download"></i>
+          <span>CSV</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="app-shell">
+      <aside class="filter-rail" aria-label="Filtros do painel">
+        <div class="filter-heading">
+          <p class="eyebrow">Recorte</p>
+          <h2>Filtros do recorte</h2>
+        </div>
+
+        <label class="control">
+          <span>Município, prefeito ou código</span>
+          <input id="searchInput" type="search" placeholder="Buscar" autocomplete="off" />
+        </label>
+
+        <label class="control">
+          <span>Mesorregião</span>
+          <select id="mesoSelect"></select>
+        </label>
+
+        <label class="control">
+          <span>Microrregião</span>
+          <select id="microSelect"></select>
+        </label>
+
+        <label class="control">
+          <span>Partido do prefeito</span>
+          <select id="partySelect"></select>
+        </label>
+
+        <div id="filterStats" class="filter-stats" aria-live="polite"></div>
+      </aside>
+
+      <section class="workspace">
+        <section id="summaryGrid" class="summary-grid" aria-label="Indicadores principais">
+          <article class="metric-card">
+            <span>Municípios</span>
+            <strong id="metricCities">0</strong>
+            <p id="metricMissing"></p>
+          </article>
+          <article class="metric-card">
+            <span>Pessoas beneficiadas</span>
+            <strong id="metricPeople">0</strong>
+            <p id="metricFamilies"></p>
+          </article>
+          <article class="metric-card">
+            <span>Cobertura</span>
+            <strong id="metricCoverage">0,00</strong>
+            <p>beneficiários por 100 hab.</p>
+          </article>
+          <article class="metric-card">
+            <span>Partidos</span>
+            <strong id="metricParties">0</strong>
+            <p id="metricTopParty"></p>
+          </article>
+        </section>
+
+        <section id="leaderSpotlight" class="leader-strip" aria-live="polite"></section>
+
+        <section class="primary-grid">
+          <section class="panel city-panel" aria-labelledby="cityRankingTitle">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Cidade x partido</p>
+                <h2 id="cityRankingTitle">Cidades com maior porcentagem de beneficiários</h2>
+              </div>
+              <span id="cityRankingCount" class="panel-badge"></span>
+            </div>
+            <div id="cityRanking" class="rank-list"></div>
+          </section>
+        </section>
+
+        <section class="panel chart-panel" aria-labelledby="partyChartTitle">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Partido x cidade líder</p>
+              <h2 id="partyChartTitle">Maior cobertura municipal por partido</h2>
+            </div>
+            <span id="partyChartCount" class="panel-badge"></span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="partyLeaderCanvas"></canvas>
+          </div>
+        </section>
+
+        <section class="panel party-analysis-panel" aria-labelledby="partyAnalysisTitle">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Análise por partido</p>
+              <h2 id="partyAnalysisTitle">Cobertura agregada, volume e força municipal</h2>
+              <p class="panel-subtitle">Indicadores calculados a partir dos municípios no recorte atual.</p>
+            </div>
+            <span id="partyAnalysisCount" class="panel-badge"></span>
+          </div>
+          <div class="party-analysis-grid">
+            <div id="partyAnalysisCards" class="party-analysis-cards"></div>
+            <div class="party-chart-box">
+              <div class="chart-label">Ranking por cobertura agregada</div>
+              <div class="chart-wrap compact">
+                <canvas id="partyCoverageCanvas"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="secondary-grid">
+          <section class="panel cross-panel" aria-labelledby="partyCrossTitle">
+            <div class="panel-header">
+            <div>
+              <p class="eyebrow">Cruzamento</p>
+              <h2 id="partyCrossTitle">Partido, cobertura e cidade líder</h2>
+              <p class="panel-subtitle">Tabela ordenada por cobertura agregada no recorte atual.</p>
+            </div>
+          </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Partido</th>
+                    <th>Cidades</th>
+                    <th>Cobertura do partido</th>
+                    <th>Cidade líder</th>
+                    <th>% líder</th>
+                    <th>Pessoas</th>
+                    <th>Prefeito</th>
+                  </tr>
+                </thead>
+                <tbody id="partyCrossBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel region-panel" aria-labelledby="regionChartTitle">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Região atual</p>
+                <h2 id="regionChartTitle">Comparativo regional</h2>
+              </div>
+            </div>
+            <div class="chart-wrap compact">
+              <canvas id="regionCanvas"></canvas>
+            </div>
+          </section>
+        </section>
+
+        <section class="panel table-panel" aria-labelledby="municipalityTableTitle">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Base filtrada</p>
+              <h2 id="municipalityTableTitle">Municípios no recorte</h2>
+            </div>
+            <span id="tableCount" class="panel-badge"></span>
+          </div>
+          <div class="table-wrap tall">
+            <table>
+              <thead>
+                <tr>
+                  <th>Município</th>
+                  <th>Partido</th>
+                  <th>Prefeito</th>
+                  <th>Região</th>
+                  <th>População</th>
+                  <th>Pessoas</th>
+                  <th>Benef./100 hab.</th>
+                  <th>Investimento</th>
+                  <th>Benef. médio</th>
+                </tr>
+              </thead>
+              <tbody id="municipalityBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+  </body>
+</html>
